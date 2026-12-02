@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>token_calculate — LLM Flight Computer</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">TC</div>
+        <div>
+          <h1 class="brand-title">token_calculate</h1>
+          <p class="brand-subtitle">Local LLM Flight Computer &amp; FinOps Control</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span id="live-status" class="status-pill status-connecting" role="status" aria-live="polite">
+          Connecting...
+        </span>
+        <label class="sr-only" for="session-select">Session</label>
+        <select id="session-select" class="input-control mono" aria-label="Active session"></select>
+        <input id="new-session-input" class="input-control mono" type="text" placeholder="session-id" aria-label="Switch or create session ID">
+        <button id="switch-session-btn" class="btn btn-secondary" type="button">Switch</button>
+        <button id="export-json-btn" class="btn btn-secondary" type="button">Export JSON</button>
+        <button id="export-md-btn" class="btn btn-primary" type="button">Export Receipt (.md)</button>
+        <button id="clear-session-btn" class="btn btn-danger" type="button">Clear</button>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <section class="kpi-row" aria-label="Session Key Metrics">
+        <article class="card kpi-card">
+          <div class="kpi-label">Budget &amp; Remaining</div>
+          <div id="kpi-spend" class="kpi-value mono">$0.0000</div>
+          <div id="kpi-budget-sub" class="kpi-sub mono">Limit: $5.00 | Left: $5.0000</div>
+          <div id="kpi-remaining-reqs" class="kpi-badge mono">~N/A requests left</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-label">Context Window Load</div>
+          <div id="kpi-context-pct" class="kpi-value mono">0.0%</div>
+          <div class="progress-track" aria-label="Context window utilization">
+            <div id="kpi-context-bar" class="progress-fill" style="width: 0%"></div>
+            <div class="threshold-mark mark-70" title="70% warning"></div>
+            <div class="threshold-mark mark-80" title="80% critical"></div>
+          </div>
+          <div id="kpi-context-alert" class="kpi-badge mono">Alert: OK</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-label">Saved by Compressor</div>
+          <div id="kpi-saved-tokens" class="kpi-value mono">0 tok</div>
+          <div id="kpi-saved-usd" class="kpi-sub mono">$0.000000 saved</div>
+          <div id="kpi-token-split" class="kpi-badge mono">In: 0 | Think: 0 | Out: 0</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-label">Water Index &amp; Circuit Breaker</div>
+          <div id="kpi-water-ratio" class="kpi-value mono">0.00x</div>
+          <div id="kpi-cb-triggers" class="kpi-sub mono">CB Triggers: 0</div>
+          <div id="kpi-cb-policy" class="kpi-badge mono">Policy: warn</div>
+        </article>
+      </section>
+
+      <section class="panel-split">
+        <article class="card">
+          <div class="card-header">
+            <h2>Dry-Run Pre-Flight Simulator</h2>
+            <button id="load-sample-btn" class="btn btn-ghost" type="button">Load Agent Sample</button>
+          </div>
+          <form id="dry-run-form" class="form-stack">
+            <div class="form-row">
+              <div class="field">
+                <label for="dry-provider">Provider</label>
+                <select id="dry-provider" class="input-control">
+                  <option value="openai">OpenAI / Compatible</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dry-model">Target Model</label>
+                <select id="dry-model" class="input-control mono"></select>
+              </div>
+              <div class="field">
+                <label for="dry-compression">Compression</label>
+                <select id="dry-compression" class="input-control">
+                  <option value="">Session Default</option>
+                  <option value="off">off</option>
+                  <option value="safe-minify">safe-minify</option>
+                  <option value="aggressive">aggressive</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="dry-payload">Request JSON Payload</label>
+              <textarea id="dry-payload" class="textarea-control mono" rows="8" spellcheck="false"></textarea>
+            </div>
+            <div class="form-actions">
+              <button id="run-dry-btn" class="btn btn-primary" type="submit">Simulate Dry-Run</button>
+              <span id="dry-summary-line" class="mono muted-text"></span>
+            </div>
+          </form>
+
+          <div id="dry-results" class="dry-results hidden">
+            <div class="sub-grid">
+              <div class="sub-card">
+                <h3>Component Breakdown</h3>
+                <div id="breakdown-list" class="breakdown-list"></div>
+              </div>
+              <div class="sub-card">
+                <h3>Forecast Corridor</h3>
+                <div id="forecast-box" class="forecast-box mono"></div>
+              </div>
+            </div>
+            <div class="sub-card">
+              <h3>What-If Model Comparison</h3>
+              <div class="table-wrap">
+                <table class="data-table mono">
+                  <thead>
+                    <tr>
+                      <th>Model</th>
+                      <th>Context Window</th>
+                      <th>Projected</th>
+                      <th>Utilization</th>
+                      <th>Status</th>
+                      <th>Est. Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody id="what-if-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Flight Policy &amp; Controls</h2>
+            <span id="privacy-indicator" class="pill mono">Privacy: OFF</span>
+          </div>
+          <form id="settings-form" class="form-stack">
+            <div class="form-row">
+              <div class="field">
+                <label for="set-budget">Session Budget (USD)</label>
+                <input id="set-budget" class="input-control mono" type="number" step="0.1" min="0" required>
+              </div>
+              <div class="field">
+                <label for="set-compression">Compressor Mode</label>
+                <select id="set-compression" class="input-control">
+                  <option value="off">off</option>
+                  <option value="safe-minify">safe-minify</option>
+                  <option value="aggressive">aggressive</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="set-cb-action">Circuit Breaker Action</label>
+                <select id="set-cb-action" class="input-control">
+                  <option value="warn">warn (Alert &amp; Header)</option>
+                  <option value="block">block (HTTP 429 / Abort SSE)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="set-max-reasoning">Max Reasoning Tokens</label>
+                <input id="set-max-reasoning" class="input-control mono" type="number" min="1" step="100" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="set-max-tools">Identical Tool Loop Limit</label>
+                <input id="set-max-tools" class="input-control mono" type="number" min="2" max="50" required>
+              </div>
+              <div class="field">
+                <label for="set-max-water">Max Water Ratio (Think/Out)</label>
+                <input id="set-max-water" class="input-control mono" type="number" min="0.5" max="100" step="0.5" required>
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input id="set-privacy" type="checkbox">
+              <span>Privacy Mode (store SHA-256 hashes &amp; metrics only, zero prompt/response text)</span>
+            </label>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">Apply Policy</button>
+            </div>
+          </form>
+
+          <div class="sub-card pricing-mini">
+            <h3>Proxy Endpoints (localhost)</h3>
+            <div class="endpoint-list mono">
+              <div>OpenAI: <code>POST http://127.0.0.1:8787/v1/chat/completions</code></div>
+              <div>Responses: <code>POST http://127.0.0.1:8787/v1/responses</code></div>
+              <div>Anthropic: <code>POST http://127.0.0.1:8787/v1/messages</code></div>
+              <div>Gemini: <code>POST http://127.0.0.1:8787/v1beta/models/{model}:generateContent</code></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Session Telemetry Log</h2>
+          <span id="steps-count-badge" class="pill mono">0 steps</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table mono">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Provider / Model</th>
+                <th>In (Orig)</th>
+                <th>Think</th>
+                <th>Out</th>
+                <th>Saved</th>
+                <th>Cost</th>
+                <th>Water</th>
+                <th>Context</th>
+                <th>Circuit Breaker</th>
+              </tr>
+            </thead>
+            <tbody id="steps-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
