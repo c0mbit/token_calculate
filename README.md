@@ -169,15 +169,20 @@ Output captured from a live localhost proxy session against `gemini-3.1-flash-li
 | 2 | 21:57:02 | `gemini/gemini-3.1-flash-lite` | 25 | 168 | 11 | 0 | $0.000074 | 15.27x | 0.0% | block |
 ```
 
+> **Why `Saved by Compressor` is `0 tokens ($0.000000)` in this sample:** The two prompts used during the `live-smoke` run were short plain-text requests without verbose formatting or pretty-printed JSON tool payloads, so `safe-minify` did not need to trim any tokens on those steps. When requests include indented tool responses or bloated multi-turn history, the compressor reports per-step and cumulative savings automatically (as shown in the Dry-Run `160 -> 85` token scenario above).
+
 ---
 
 ## Dashboard Screenshots
 
-> **Note:** Replace the placeholders below with real browser screenshots captured from `http://127.0.0.1:8787/` before publishing to GitHub.
+### Flight Deck Overview & Policy Controls
+![Flight Deck KPIs, Context Window Gauge, and Policy Controls](docs/screenshots/dashboard-overview.png)
 
-- `docs/screenshots/dashboard-overview.png` — Flight Deck KPIs (Budget, Context Window 70%/80% Gauge, Compressor Savings, Water Index & Circuit Breaker)
-- `docs/screenshots/dry-run-what-if.png` — Pre-Flight Dry-Run Component Breakdown, Forecast Corridor, and Multi-Model What-If Matrix
-- `docs/screenshots/telemetry-log.png` — Live SSE Session Telemetry Table & Policy Controls
+### Pre-Flight Dry-Run Simulator & What-If Model Matrix
+![Pre-Flight Dry-Run Component Breakdown, Forecast Corridor, and What-If Matrix](docs/screenshots/dry-run-what-if.png)
+
+### Live Session Telemetry Log
+![Live SSE Session Telemetry Table](docs/screenshots/telemetry-log.png)
 
 ---
 
